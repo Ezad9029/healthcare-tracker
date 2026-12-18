@@ -1,60 +1,52 @@
-"use client";
-
-import { useMemo } from "react";
-
-interface Appointment {
-  id: string;
-  appointmentName: string;
-  doctorName: string;
-  appointmentDate: string;
-  appointmentStartTime: string;
-  appointmentEndTime: string;
-  status: string;
-}
-
-interface ActivityChartProps {
-  appointmentCount: number;
-  appointments: Appointment[];
-}
-
+import { Appointment, Period, addDays } from "@/lib/calendar";
 const colors = ["#00CFE8", "#7367F0", "#A8AAAE"];
-
-export default function ActivityChart({ appointmentCount, appointments }: ActivityChartProps) {
-  const activityData = useMemo(() => {
-    const days = ["Sun", "Mon", "Tues", "Wed", "Thurs", "Fri", "Sat"];
-    const now = new Date();
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - now.getDay());
-    startOfWeek.setHours(0, 0, 0, 0);
-
-    const dayData: Record<string, { scheduled: number; completed: number; cancelled: number }> = {};
-
-    days.forEach((day) => {
-      dayData[day] = { scheduled: 0, completed: 0, cancelled: 0 };
+export default function ActivityChart({
+  appointments,
+  period,
+  start,
+}: {
+  appointments: Appointment[];
+  period: Period;
+  start: string;
+}) {
+  const yearly = period === "This Year";
+  const weekly = period === "This Week";
+  const size = yearly
+    ? 12
+    : weekly
+      ? 7
+      : new Date(
+          Date.UTC(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 0),
+        ).getUTCDate();
+  const activityData = Array.from({ length: size }, (_, i) => {
+    const date = new Date(
+      yearly
+        ? start.slice(0, 4) + "-" + String(i + 1).padStart(2, "0") + "-01"
+        : addDays(start, i),
+    );
+    const day = date.toLocaleDateString("en-GB", {
+      timeZone: "UTC",
+      ...(yearly
+        ? { month: "short" }
+        : weekly
+          ? { weekday: "short" }
+          : { day: "numeric" }),
     });
-
-    appointments.forEach((app) => {
-      const appDate = new Date(app.appointmentDate);
-      if (appDate >= startOfWeek) {
-        const dayName = days[appDate.getDay()];
-        if (dayData[dayName]) {
-          if (app.status === "completed") {
-            dayData[dayName].completed += 1;
-          } else if (app.status === "cancelled") {
-            dayData[dayName].cancelled += 1;
-          } else {
-            dayData[dayName].scheduled += 1;
-          }
-        }
-      }
-    });
-
-    return Object.entries(dayData).map(([day, data]) => ({
-      day,
-      bars: [data.scheduled, data.completed, data.cancelled],
-    }));
-  }, [appointments]);
-
+    return { day, bars: [0, 0, 0] };
+  });
+  for (const a of appointments) {
+    const date = new Date(a.appointmentDate);
+    const index = yearly
+      ? date.getUTCMonth()
+      : weekly
+        ? date.getUTCDay()
+        : date.getUTCDate() - 1;
+    activityData[index].bars[
+      ["scheduled", "completed", "cancelled"].indexOf(a.status)
+    ]++;
+  }
+  const appointmentCount = appointments.length;
+  const maxVal = Math.max(1, ...activityData.flatMap((d) => d.bars));
   const maxBarHeight = 60;
 
   return (
@@ -62,15 +54,28 @@ export default function ActivityChart({ appointmentCount, appointments }: Activi
       <div className="activity_header">
         <h2>Activity</h2>
         <span className="count">
-          {appointmentCount} appointment{appointmentCount !== 1 ? "s" : ""} this
-          week
+          {appointmentCount} appointment{appointmentCount !== 1 ? "s" : ""}{" "}
+          {period.toLowerCase()}
         </span>
       </div>
       <div className="activity_bars">
         {activityData.map(({ day, bars }) => {
-          const maxVal = Math.max(...bars, 1);
           return (
-            <div className="activity_day" key={day}>
+            <div
+              className="activity_day"
+              role="img"
+              aria-label={
+                day +
+                ": " +
+                bars[0] +
+                " scheduled, " +
+                bars[1] +
+                " completed, " +
+                bars[2] +
+                " cancelled"
+              }
+              key={day}
+            >
               <div className="bars">
                 {bars.map((count, i) => (
                   <div
@@ -92,9 +97,18 @@ export default function ActivityChart({ appointmentCount, appointments }: Activi
         })}
       </div>
       <div className="activity_legend">
-        <span><span className="legend_dot" style={{ backgroundColor: colors[0] }} /> Scheduled</span>
-        <span><span className="legend_dot" style={{ backgroundColor: colors[1] }} /> Completed</span>
-        <span><span className="legend_dot" style={{ backgroundColor: colors[2] }} /> Cancelled</span>
+        <span>
+          <span className="legend_dot" style={{ backgroundColor: colors[0] }} />{" "}
+          Scheduled
+        </span>
+        <span>
+          <span className="legend_dot" style={{ backgroundColor: colors[1] }} />{" "}
+          Completed
+        </span>
+        <span>
+          <span className="legend_dot" style={{ backgroundColor: colors[2] }} />{" "}
+          Cancelled
+        </span>
       </div>
     </div>
   );

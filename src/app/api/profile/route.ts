@@ -74,7 +74,10 @@ export async function PATCH(request: NextRequest) {
     const updateData: Record<string, unknown> = {};
     if (name) updateData.name = name;
     if (email) updateData.email = email;
-    if (newPassword) updateData.passwordHash = await bcrypt.hash(newPassword, 12);
+    if (newPassword) {
+      updateData.passwordHash = await bcrypt.hash(newPassword, 12);
+      updateData.sessionVersion = {increment:1};
+    }
 
     const updated = await prisma.user.update({
       where: { id: session.user.id },

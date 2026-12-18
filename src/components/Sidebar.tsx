@@ -1,142 +1,109 @@
 "use client";
-
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { usePathname, useRouter } from "next/navigation";
 import {
-  FaThLarge, FaHistory, FaCalendarAlt, FaClipboardList,
-  FaChartBar, FaComments, FaPhoneAlt, FaCog, FaSignOutAlt,
-  FaUserShield, FaUserCircle, FaUserMd,
+  FaThLarge,
+  FaHistory,
+  FaCalendarAlt,
+  FaClipboardList,
+  FaChartBar,
+  FaCog,
+  FaSignOutAlt,
+  FaUserShield,
+  FaUserCircle,
+  FaUserMd,
 } from "react-icons/fa";
-
-interface SidebarProps {
+const general = [
+  { label: "Dashboard", href: "/dashboard", Icon: FaThLarge },
+  { label: "History", href: "/dashboard/history", Icon: FaHistory },
+  { label: "Calendar", href: "/dashboard/calendar", Icon: FaCalendarAlt },
+  {
+    label: "Appointments",
+    href: "/dashboard/appointments",
+    Icon: FaClipboardList,
+  },
+  { label: "Statistics", href: "/dashboard/statistics", Icon: FaChartBar },
+];
+export default function Sidebar({
+  isOpen,
+  isCollapsed,
+  onClose,
+}: {
   isOpen: boolean;
   isCollapsed: boolean;
-}
-
-interface NavItem {
-  icon: React.ReactNode;
-  label: string;
-  href?: string;
-  active?: boolean;
-}
-
-export default function Sidebar({ isOpen, isCollapsed }: SidebarProps) {
+  onClose: () => void;
+}) {
   const { data: session } = useSession();
-  const pathname = usePathname();
-  const router = useRouter();
-  const role = (session?.user as { role?: string })?.role;
-  const isAdmin = role === "admin";
-  const isDoctor = role === "doctor";
-
-  const generalNav: NavItem[] = [
-    { icon: <FaThLarge />, label: "Dashboard", href: "/dashboard", active: pathname === "/dashboard" },
-    { icon: <FaHistory />, label: "History", href: "/dashboard" },
-    { icon: <FaCalendarAlt />, label: "Calendar", href: "/dashboard" },
-    { icon: <FaClipboardList />, label: "Appointments", href: "/dashboard" },
-    { icon: <FaChartBar />, label: "Statistics", href: "/dashboard" },
+  const path = usePathname();
+  const account = [
+    { label: "My Profile", href: "/profile", Icon: FaUserCircle },
   ];
-
-  const toolsNav: NavItem[] = [
-    { icon: <FaComments />, label: "Chat", href: "/dashboard" },
-    { icon: <FaPhoneAlt />, label: "Support", href: "/dashboard" },
-  ];
-
-  const handleNavClick = (item: NavItem) => {
-    if (item.href) {
-      router.push(item.href);
-    }
-  };
-
-  const renderNavItem = (item: NavItem, key: string) => (
-    <li
-      key={key}
-      className={`nav_item ${item.active ? "active" : ""}`}
-      style={{ cursor: item.href ? "pointer" : "default" }}
-      onClick={() => handleNavClick(item)}
-    >
-      {item.icon} <span>{item.label}</span>
-    </li>
-  );
-
+  if (session?.user.role === "doctor")
+    account.unshift({ label: "My Patients", href: "/doctor", Icon: FaUserMd });
+  if (session?.user.role === "admin")
+    account.unshift({
+      label: "User Management",
+      href: "/admin",
+      Icon: FaUserShield,
+    });
   return (
     <>
-      <div className={`sidebar_overlay ${isOpen ? "active" : ""}`} />
-      <nav className={`sidebar ${isOpen ? "mobile_open" : ""} ${isCollapsed ? "collapsed" : ""}`}>
-        <div className="logo" style={{ cursor: "pointer" }} onClick={() => router.push("/dashboard")}>
+      {isOpen && (
+        <button
+          aria-label="Close navigation"
+          className="sidebar_overlay active"
+          onClick={onClose}
+        />
+      )}
+      <nav
+        aria-label="Main"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
+        className={
+          "sidebar" +
+          (isOpen ? " mobile_open" : "") +
+          (isCollapsed ? " collapsed" : "")
+        }
+      >
+        <Link className="logo" href="/dashboard" onClick={onClose}>
           <span className="text_cyan">Health</span>
           <span className="text_dark">care.</span>
-        </div>
-
-        <div className="nav_section">
-          <p className="section_label">General</p>
-          <ul className="nav_list">
-            {generalNav.map((item, i) => renderNavItem(item, `general-${i}`))}
-          </ul>
-        </div>
-
-        <div className="nav_section">
-          <p className="section_label">Tools</p>
-          <ul className="nav_list">
-            {toolsNav.map((item, i) => renderNavItem(item, `tools-${i}`))}
-          </ul>
-        </div>
-
-        {isDoctor && (
-          <div className="nav_section">
-            <p className="section_label">Doctor</p>
+        </Link>
+        {[
+          { title: "General", items: general },
+          { title: "Account", items: account },
+        ].map(({ title, items }) => (
+          <div className="nav_section" key={title}>
+            <p className="section_label">{title}</p>
             <ul className="nav_list">
-              <li
-                className={`nav_item ${pathname === "/doctor" ? "active" : ""}`}
-                style={{ cursor: "pointer" }}
-                onClick={() => router.push("/doctor")}
-              >
-                <FaUserMd /> <span>My Patients</span>
-              </li>
+              {items.map(({ label, href, Icon }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-label={label}
+                    title={label}
+                    onClick={onClose}
+                    aria-current={path === href ? "page" : undefined}
+                    className={path === href ? "nav_item active" : "nav_item"}
+                  >
+                    <Icon />
+                    <span>{label}</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
-        )}
-
-        {isAdmin && (
-          <div className="nav_section">
-            <p className="section_label">Administration</p>
-            <ul className="nav_list">
-              <li
-                className={`nav_item ${pathname === "/admin" ? "active" : ""}`}
-                style={{ cursor: "pointer" }}
-                onClick={() => router.push("/admin")}
-              >
-                <FaUserShield /> <span>User Management</span>
-              </li>
-            </ul>
-          </div>
-        )}
-
-        <div className="nav_section">
-          <ul className="nav_list">
-            <li
-              className={`nav_item ${pathname === "/profile" ? "active" : ""}`}
-              style={{ cursor: "pointer" }}
-              onClick={() => router.push("/profile")}
-            >
-              <FaUserCircle /> <span>My Profile</span>
-            </li>
-          </ul>
-        </div>
-
+        ))}
         <div className="sidebar_footer">
-          <FaCog
-            style={{ cursor: "pointer" }}
-            onClick={() => router.push("/profile")}
-            title="Settings"
-          />
-          <span
-            className="logout_label"
-            style={{ cursor: "pointer" }}
-            onClick={() => router.push("/profile")}
+          <Link href="/profile" onClick={onClose} aria-label="Settings">
+            <FaCog /> <span>Settings</span>
+          </Link>
+          <button
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            title="Logout"
           >
-            Settings
-          </span>
-          <button onClick={() => signOut({ callbackUrl: "/login" })} title="Logout">
             <FaSignOutAlt />
           </button>
         </div>

@@ -1,43 +1,49 @@
+import bcrypt from "bcryptjs";
 import { z } from "zod";
 
+const passwordSchema = z
+  .string()
+  .min(12, "Use at least 12 characters")
+  .refine((value) => !bcrypt.truncates(value), "Password exceeds 72 bytes");
 export const registerSchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
   email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: passwordSchema,
 });
 
-export const appointmentSchema = z.object({
-  appointmentName: z.string().min(1, "Appointment name is required"),
-  doctorName: z.string().optional(),
-  appointmentDate: z.string().min(1, "Date is required"),
-  appointmentStartTime: z.string().min(1, "Start time is required"),
-  appointmentEndTime: z.string().min(1, "End time is required"),
-  notes: z.string().optional(),
-});
-
-export const appointmentUpdateSchema = z.object({
-  appointmentName: z.string().optional(),
-  doctorName: z.string().optional(),
-  appointmentDate: z.string().optional(),
-  appointmentStartTime: z.string().optional(),
-  appointmentEndTime: z.string().optional(),
-  status: z.enum(["scheduled", "completed", "cancelled"]).optional(),
-  notes: z.string().optional(),
-});
+const time = z.iso.time({ precision: -1 });
+export const appointmentFields = z
+  .object({
+    appointmentName: z.string().trim().min(1).max(150),
+    doctorId: z.string().min(1),
+    appointmentDate: z.iso.date().refine((date) => !date.startsWith("0000")),
+    appointmentStartTime: time,
+    appointmentEndTime: time,
+    notes: z.string().max(5000).optional(),
+  })
+  .strict();
+export const appointmentSchema = appointmentFields.refine(
+  (value) => value.appointmentEndTime > value.appointmentStartTime,
+  "End time must be after start time",
+);
+export const appointmentUpdateSchema = z.union([
+  z.object({ status: z.enum(["completed", "cancelled"]) }).strict(),
+  appointmentFields.partial().refine((value) => Object.keys(value).length > 0),
+]);
 
 export const healthCheckSchema = z.object({
   title: z.string().min(1, "Title is required"),
   icon: z.string().optional(),
-  date: z.string().min(1, "Date is required"),
-  progress: z.number().min(0).max(100),
+  date: z.union([z.iso.date(), z.iso.datetime({ offset: true })]),
+  progress: z.number().int().min(0).max(100),
   color: z.string().min(1, "Color is required"),
 });
 
 export const healthCheckUpdateSchema = z.object({
   title: z.string().optional(),
   icon: z.string().optional(),
-  date: z.string().optional(),
-  progress: z.number().min(0).max(100).optional(),
+  date: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).optional(),
+  progress: z.number().int().min(0).max(100).optional(),
   color: z.string().optional(),
 });
 
@@ -45,13 +51,13 @@ export const profileUpdateSchema = z.object({
   name: z.string().min(1).optional(),
   email: z.string().email().optional(),
   currentPassword: z.string().optional(),
-  newPassword: z.string().min(6, "New password must be at least 6 characters").optional(),
+  newPassword: passwordSchema.optional(),
 });
 
 export const userCreateSchema = z.object({
   name: z.string().min(1, "Name is required"),
   email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: passwordSchema,
   role: z.enum(["user", "doctor", "admin"]).optional(),
   specialty: z.string().optional(),
 });

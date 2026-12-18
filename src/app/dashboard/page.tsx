@@ -1,174 +1,71 @@
 "use client";
-
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { FiChevronDown } from "react-icons/fi";
-import { useRouter } from "next/navigation";
-import AnatomyViewer from "@/components/AnatomyViewer";
+import { useState } from "react";
+import { usePatientRecords } from "@/lib/usePatientRecords";
+import { Period, periods, range, today } from "@/lib/calendar";
 import HealthCard from "@/components/HealthCard";
 import ActivityChart from "@/components/ActivityChart";
 import ScheduleCalendar from "@/components/ScheduleCalendar";
 
-interface HealthCheck {
-  id: string;
-  title: string;
-  icon: string;
-  date: string;
-  progress: number;
-  color: string;
-}
-
-interface Appointment {
-  id: string;
-  appointmentName: string;
-  doctorName: string;
-  appointmentDate: string;
-  appointmentStartTime: string;
-  appointmentEndTime: string;
-  status: string;
-}
-
-const timeOptions = ["This Week", "This Month", "This Year"];
-
-function getDateRange(filter: string): { start: Date; end: Date } {
-  const now = new Date();
-  const start = new Date(now);
-  const end = new Date(now);
-
-  switch (filter) {
-    case "This Week":
-      start.setDate(now.getDate() - now.getDay());
-      end.setDate(start.getDate() + 6);
-      break;
-    case "This Month":
-      start.setDate(1);
-      end.setMonth(now.getMonth() + 1, 0);
-      break;
-    case "This Year":
-      start.setMonth(0, 1);
-      end.setMonth(11, 31);
-      break;
-  }
-
-  return { start, end };
-}
-
 export default function DashboardPage() {
-  const router = useRouter();
-  const [selected, setSelected] = useState("This Week");
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [healthChecks, setHealthChecks] = useState<HealthCheck[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-
-  const fetchAppointments = useCallback(async () => {
-    try {
-      const res = await fetch("/api/appointments?limit=100");
-      if (res.ok) {
-        const result = await res.json();
-        setAppointments(result.data || result);
-      }
-    } catch (err) {
-      console.error("Failed to fetch appointments:", err);
-    }
-  }, []);
-
-  const fetchHealthChecks = useCallback(async () => {
-    try {
-      const res = await fetch("/api/health-checks?limit=100");
-      if (res.ok) {
-        const result = await res.json();
-        setHealthChecks(result.data || result);
-      }
-    } catch (err) {
-      console.error("Failed to fetch health checks:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAppointments();
-    fetchHealthChecks();
-  }, [fetchAppointments, fetchHealthChecks]);
-
-  const filteredAppointments = useMemo(() => {
-    const { start, end } = getDateRange(selected);
-    return appointments.filter((app) => {
-      const appDate = new Date(app.appointmentDate);
-      return appDate >= start && appDate <= end;
-    });
-  }, [appointments, selected]);
-
-  const filteredHealthChecks = useMemo(() => {
-    const { start, end } = getDateRange(selected);
-    return healthChecks.filter((check) => {
-      const checkDate = new Date(check.date);
-      return checkDate >= start && checkDate <= end;
-    });
-  }, [healthChecks, selected]);
-
-  const appointmentCount = filteredAppointments.length;
-
+  const [period, setPeriod] = useState<Period>("This Week");
+  const { visits, health, load, query, loading, error } = usePatientRecords();
+  if (loading) return <p>Loading records…</p>;
+  const [start, end] = range(period, today());
+  const inRange = (date: string) => date >= start && date < end;
+  const visible = health.filter((c) => inRange(c.date));
   return (
     <div className="dashboard_page">
-      {/* Top Bar */}
       <div className="dashboard_top">
         <h1>Dashboard</h1>
-        <div className="time_filter">
-          <button
-            className="time_filter_btn"
-            onClick={() => setDropdownOpen(!dropdownOpen)}
-          >
-            {selected}
-            <FiChevronDown />
-          </button>
-          {dropdownOpen && (
-            <ul className="time_filter_dropdown">
-              {timeOptions.map((option) => (
-                <li
-                  key={option}
-                  className={option === selected ? "active" : ""}
-                  onClick={() => {
-                    setSelected(option);
-                    setDropdownOpen(false);
-                  }}
-                >
-                  {option}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <select
+          className="time_filter_btn"
+          aria-label="Activity and health check period"
+          value={period}
+          onChange={(e) => setPeriod(e.target.value as Period)}
+        >
+          {periods.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
       </div>
-
-      {/* Anatomy + Health Cards */}
-      <div className="anatomy_section">
-        <AnatomyViewer />
-        <div className="anatomy_info">
-          <div className="health_cards">
-            {filteredHealthChecks.length === 0 ? (
-              <p className="empty_msg">No health checks for {selected.toLowerCase()}.</p>
-            ) : (
-              filteredHealthChecks.map((check) => (
-                <HealthCard key={check.id} check={check} />
-              ))
-            )}
-          </div>
-          <span
-            className="details_link"
-            style={{ cursor: "pointer" }}
-            onClick={() => router.push("/profile")}
-          >
-            Details →
-          </span>
+      {error && (
+        <div role="alert">
+          {error} <button onClick={load}>Retry</button>
         </div>
-      </div>
-
-      {/* Activity */}
+      )}
+      {query && (
+        <section className="activity_card">
+          <h2>Search results · {visits.length + health.length}</h2>
+          {visits.map((a) => (
+            <p key={a.id}>
+              {a.appointmentDate.slice(0, 10)} · {a.appointmentStartTime} ·{" "}
+              {a.appointmentName} · {a.doctorName} · {a.status}
+            </p>
+          ))}
+          {health.map((c) => (
+            <p key={c.id}>
+              {c.date.slice(0, 10)} · {c.title} · {c.progress}%
+            </p>
+          ))}
+        </section>
+      )}
+      <ScheduleCalendar appointments={visits} onRefresh={load} />
       <ActivityChart
-        appointmentCount={appointmentCount}
-        appointments={filteredAppointments}
+        appointments={visits.filter((a) => inRange(a.appointmentDate))}
+        start={start}
+        period={period}
       />
-
-      {/* Calendar Panel */}
-      <ScheduleCalendar appointments={appointments} onRefresh={fetchAppointments} />
+      <section className="health_cards">
+        <h2>Health checks</h2>
+        {!visible.length && (
+          <p className="empty_msg">
+            No health checks for {period.toLowerCase()}.
+          </p>
+        )}
+        {visible.map((c) => (
+          <HealthCard key={c.id} check={c} />
+        ))}
+      </section>
     </div>
   );
 }

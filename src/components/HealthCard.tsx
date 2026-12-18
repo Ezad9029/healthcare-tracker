@@ -21,7 +21,7 @@ export default function HealthCard({ check }: { check: HealthCheck }) {
         <div className="date">
           Date:{" "}
           {new Date(check.date).toLocaleDateString("en-GB", {
-            day: "2-digit",
+            timeZone:"UTC", day: "2-digit",
             month: "short",
             year: "numeric",
           })}

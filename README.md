@@ -8,8 +8,8 @@ A full-stack healthcare management application built with Next.js 15, React 19, 
 - **Role-Based Access**: Three user roles — User, Doctor, and Admin
 - **User Dashboard**: Health checks, activity charts, calendar, and appointment management
 - **Doctor Dashboard**: Patient appointments, stats, and appointment management
-- **Admin Panel**: Full user management with CRUD operations
-- **Appointments**: Create, view, complete, and delete appointments
+- **Admin Panel**: User management with record retention safeguards
+- **Appointments**: Book, view, cancel and manage appointments by role
 - **Health Checks**: Track health metrics with progress indicators
 - **Responsive Design**: Mobile-friendly with collapsible sidebar
 
@@ -27,69 +27,46 @@ A full-stack healthcare management application built with Next.js 15, React 19, 
 
 ## Getting Started
 
-### Prerequisites
+### Local development
 
-- Node.js 18+
-- PostgreSQL database
-
-### Installation
+Use Node.js 24, npm and a running PostgreSQL server. Create a database owned by your local PostgreSQL role.
 
 ```bash
-# Clone the repository
-git clone https://github.com/Ezad9029/healthcare-tracker.git
-cd healthcare-tracker
-
-# Install dependencies
-npm install
-
-# Set up environment variables
+createdb healthcare_tracker
 cp .env.example .env
-# Edit .env with your database URL and secrets
+openssl rand -base64 32
+```
 
-# Run database migrations
-npm run db:push
+Set `AUTH_SECRET` in `.env` to the generated value. Adjust `DATABASE_URL` for your PostgreSQL user, password and port. Set `AUTH_URL` to the origin where you run the app.
 
-# Seed the database
-npm run db:seed
-
-# Start development server
+```bash
+npm ci
+npm run db:migrate
 npm run dev
 ```
 
-### Environment Variables
+Register at `/register`. An administrator can add doctors at `/admin`. For a fresh deployment, use Prisma Studio locally to promote your initial user to admin and sign in again.
 
-Create a `.env` file in the root directory:
+### Existing databases
 
-```env
-DATABASE_URL="postgresql://user:password@localhost:5432/healthcare_tracker"
-NEXTAUTH_SECRET="your-secret-key-here"
-NEXTAUTH_URL="http://localhost:3000"
-```
+Back up the database and compare its schema to `prisma/migrations/0001_baseline/migration.sql`. For a matching database previously created with `db push`, run `npx prisma migrate resolve --applied 0001_baseline` once before `npm run db:migrate`. Resolve any schema differences first. Fresh databases use both migrations automatically.
 
-## Seed Data
+The second migration keeps the UTC calendar date of each appointment. Start and end times are local clinic clock times. Orphaned doctor IDs are cleared while names are retained. Historical name-only bookings require explicit doctor assignment. Existing sessions require a new sign-in. Remove or rotate any prior public demo credentials before deployment.
 
-The database seeder creates the following accounts:
+### Disposable demo
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@healthcare.com | admin123 |
-| User | john@example.com | user123 |
-| Doctor | drsmith@healthcare.com | doctor123 |
-| Doctor | drpatel@healthcare.com | doctor123 |
-| Doctor | drchen@healthcare.com | doctor123 |
+Create a separate local database with `createdb healthcare_demo`. Point `DATABASE_URL` to that database on localhost with no query string. Run `npm run db:migrate`, then set `ALLOW_DEMO_SEED=yes` and a private `DEMO_PASSWORD` in your local environment. Run `npm run db:seed` and clear both variables afterwards. The seed skips databases containing users. Demo logins are `admin@example.test`, `doctor@example.test` and `user@example.test`.
 
-## Available Scripts
+### Record access
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Build for production |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run db:generate` | Generate Prisma client |
-| `npm run db:push` | Push schema to database |
-| `npm run db:seed` | Seed the database |
-| `npm run db:studio` | Open Prisma Studio |
+- Patients can edit scheduled appointments, cancel them and delete cancelled visits. Assigned doctors can complete or cancel scheduled visits. Completed records are retained.
+- Accounts linked to appointments or health checks cannot be deleted. Resolve scheduled visits before removing a doctor role.
+- Role and password changes revoke existing sessions. New passwords require at least 12 characters and at most 72 UTF-8 bytes. Each email has a 15-minute limit of 10 login attempts and 5 registration attempts.
+- The audit table records actor, action, target and timestamp for account administration, appointment changes and health record changes.
+
+### Checks
+
+Run `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`. To include HTTP integration tests, set `TEST_DATABASE_URL` to a disposable local PostgreSQL database with schema creation privileges. Tests start the built app on port 3157 and create and remove a unique test schema. CI runs the full suite using PostgreSQL.
 
 ## Project Structure
 

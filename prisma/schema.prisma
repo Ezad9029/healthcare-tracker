@@ -9,20 +9,22 @@ datasource db {
 }
 
 model User {
-  id            String        @id @default(cuid())
-  name          String?
-  email         String        @unique
-  emailVerified DateTime?
-  passwordHash  String
-  role          String        @default("user") // admin | user | doctor
-  specialty     String?       // only for doctors
-  image         String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  accounts      Account[]
-  sessions      Session[]
-  appointments  Appointment[]
-  healthChecks  HealthCheck[]
+  id             String        @id @default(cuid())
+  name           String?
+  email          String        @unique
+  emailVerified  DateTime?
+  passwordHash   String
+  role           String        @default("user") // admin | user | doctor
+  specialty      String? // only for doctors
+  image          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  accounts       Account[]
+  sessions       Session[]
+  sessionVersion Int           @default(0)
+  appointments   Appointment[] @relation("Patient")
+  assigned       Appointment[] @relation("Doctor")
+  healthChecks   HealthCheck[]
 }
 
 model Account {
@@ -60,19 +62,23 @@ model VerificationToken {
 }
 
 model Appointment {
-  id                    String   @id @default(cuid())
-  userId                String
-  doctorId              String?  // link to doctor user if assigned
-  appointmentName       String
-  doctorName            String?
-  appointmentDate       DateTime
-  appointmentStartTime  String
-  appointmentEndTime    String
-  status                String   @default("scheduled") // scheduled | completed | cancelled
-  notes                 String?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String   @id @default(cuid())
+  userId               String
+  doctorId             String?
+  doctor               User?    @relation("Doctor", fields: [doctorId], references: [id], onDelete: Restrict)
+  appointmentName      String
+  doctorName           String?
+  appointmentDate      DateTime @db.Date
+  appointmentStartTime String
+  appointmentEndTime   String
+  status               String   @default("scheduled") // scheduled | completed | cancelled
+  notes                String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation("Patient", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([doctorId, appointmentDate])
+  @@index([userId, appointmentDate])
 }
 
 model HealthCheck {
@@ -85,5 +91,25 @@ model HealthCheck {
   color     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, date])
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  targetId  String
+  createdAt DateTime @default(now())
+
+  @@index([targetId, createdAt])
+}
+
+model RateLimit {
+  key       String   @id
+  attempts  Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

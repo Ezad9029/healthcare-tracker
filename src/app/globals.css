@@ -552,80 +552,6 @@ body {
   box-shadow: var(--shadow-sm);
 }
 
-.time_filter_dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-  min-width: 160px;
-  z-index: 20;
-  overflow: hidden;
-  animation: fadeIn 0.15s ease;
-}
-
-.time_filter_dropdown li {
-  list-style: none;
-  padding: 11px 18px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.1s;
-  color: var(--text);
-}
-
-.time_filter_dropdown li:hover {
-  background: var(--bg);
-}
-
-.time_filter_dropdown li.active {
-  color: var(--accent);
-  font-weight: 600;
-  background: var(--accent-light);
-}
-
-/* ============================================
-   Anatomy Section
-   ============================================ */
-.anatomy_section {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-
-.anatomy_viewer_card {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 360px;
-  position: relative;
-  overflow: hidden;
-}
-
-.anatomy_viewer_card::before {
-  content: "";
-  position: absolute;
-  width: 300px;
-  height: 300px;
-  background: radial-gradient(circle, rgba(6, 182, 212, 0.12) 0%, transparent 70%);
-  top: -50px;
-  right: -50px;
-  border-radius: 50%;
-}
-
-.anatomy_info {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* ============================================
-   Health Cards
-   ============================================ */
 .health_cards {
   display: flex;
   flex-direction: column;
@@ -773,55 +699,6 @@ body {
 /* ============================================
    Calendar Panel
    ============================================ */
-.calendar_panel {
-  position: fixed;
-  bottom: 0;
-  right: 0;
-  width: 380px;
-  max-height: 100vh;
-  background: var(--card);
-  border-left: 1px solid var(--border);
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.06);
-  z-index: 95;
-  display: flex;
-  flex-direction: column;
-  transform: translateY(calc(100% - 48px));
-  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: 16px 0 0 0;
-}
-
-.calendar_panel.open {
-  transform: translateY(0);
-}
-
-.calendar_handle {
-  padding: 13px 20px;
-  text-align: center;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  user-select: none;
-}
-
-.calendar_handle .chevron {
-  transition: transform 0.3s;
-}
-
-.calendar_panel.open .calendar_handle .chevron {
-  transform: rotate(180deg);
-}
-
-.calendar_body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 20px;
-}
-
 .calendar_top {
   display: flex;
   align-items: center;
@@ -833,81 +710,6 @@ body {
   font-size: 16px;
   font-weight: 700;
   color: var(--primary);
-}
-
-.calendar_top .actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.calendar_top .avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-}
-
-.calendar_top .add_btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1.5px solid var(--border);
-  background: var(--card);
-  font-size: 18px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text);
-  transition: all 0.15s;
-}
-
-.calendar_top .add_btn:hover {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-
-.week_days {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 20px;
-}
-
-.week_day {
-  flex: 1;
-  text-align: center;
-  padding: 10px 4px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.week_day .day_name {
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-  font-weight: 500;
-}
-
-.week_day .day_num {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.week_day.selected {
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.3);
-}
-
-.week_day.selected .day_name {
-  color: #94a3b8;
-}
-
-.week_day:not(.selected):hover {
-  background: var(--bg);
 }
 
 .appointments_section h4 {
@@ -1026,20 +828,6 @@ body {
 /* ============================================
    Modal
    ============================================ */
-.modal_overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-  padding: 20px;
-  animation: fadeIn 0.2s ease;
-}
-
 .modal {
   background: var(--card);
   border-radius: var(--radius-lg);
@@ -1097,7 +885,7 @@ body {
   margin-top: 28px;
 }
 
-.modal_buttons .cancel_btn {
+.cancel_btn {
   padding: 11px 22px;
   border: 1.5px solid var(--border);
   border-radius: var(--radius);
@@ -1110,11 +898,11 @@ body {
   transition: all 0.15s;
 }
 
-.modal_buttons .cancel_btn:hover {
+.cancel_btn:hover {
   background: var(--bg);
 }
 
-.modal_buttons .save_btn {
+.save_btn {
   padding: 11px 26px;
   border: none;
   border-radius: var(--radius);
@@ -1128,13 +916,13 @@ body {
   box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
 }
 
-.modal_buttons .save_btn:hover {
+.save_btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(6, 182, 212, 0.4);
 }
 
-.modal_buttons .save_btn:disabled,
-.modal_buttons .cancel_btn:disabled {
+.save_btn:disabled,
+.cancel_btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
@@ -1236,150 +1024,6 @@ body {
   }
 }
 
-/* Search Dropdown */
-.search_dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  z-index: 1000;
-  overflow: hidden;
-  min-width: 200px;
-}
-
-.search_results {
-  padding: 8px;
-}
-
-.search_hint {
-  font-size: 12px;
-  color: #94a3b8;
-  padding: 8px 12px;
-  margin: 0;
-}
-
-.search_result_item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 10px 12px;
-  border: none;
-  background: none;
-  font-size: 14px;
-  color: #1e293b;
-  cursor: pointer;
-  border-radius: 8px;
-  transition: background 0.15s;
-}
-
-.search_result_item:hover {
-  background: #f1f5f9;
-}
-
-/* Notification Dropdown */
-.notif_badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  background: #ef4444;
-  color: white;
-  font-size: 10px;
-  font-weight: 700;
-  min-width: 16px;
-  height: 16px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-}
-
-.notif_dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: 320px;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  z-index: 1000;
-  overflow: hidden;
-}
-
-.notif_header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.notif_header h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.mark_read_btn {
-  border: none;
-  background: none;
-  color: #06b6d4;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0;
-}
-
-.mark_read_btn:hover {
-  text-decoration: underline;
-}
-
-.notif_list {
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.notif_item {
-  padding: 12px 16px;
-  border-bottom: 1px solid #f1f5f9;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.notif_item:hover {
-  background: #f8fafc;
-}
-
-.notif_item.unread {
-  background: #f0fdfa;
-}
-
-.notif_item.unread:hover {
-  background: #e6fffa;
-}
-
-.notif_title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #1e293b;
-  margin-bottom: 2px;
-}
-
-.notif_message {
-  font-size: 12px;
-  color: #64748b;
-  margin-bottom: 4px;
-}
-
-.notif_time {
-  font-size: 11px;
-  color: #94a3b8;
-}
-
 /* Activity Legend */
 .activity_legend {
   display: flex;
@@ -1402,3 +1046,52 @@ body {
   border-radius: 50%;
   display: inline-block;
 }
+
+dialog.modal { margin: auto; border: 0; color: var(--text); max-height: 90dvh; width: min(92vw,460px); }
+dialog.modal::backdrop { background: rgb(15 23 42 / 45%); }
+.modal label.form_group { display: grid; gap: 6px; }
+.date_controls, .calendar_top, .appointment_card, .activity_legend {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.date_controls { margin: 16px 0; }
+.date_controls > *, .visit_link { font: inherit; padding: 8px 12px; background: var(--card); color:var(--text); border:1px solid var(--border);border-radius:8px; }
+.visit_link { display:block; margin-top:8px;text-align:left; }
+button {cursor:pointer}
+button:focus-visible, select:focus-visible, input:focus-visible {outline: 3px solid #0369a1;outline-offset: 2px}
+.header_search input {width:100%;min-width:0}
+.activity_bars {overflow-x:auto}
+.activity_day {min-width:36px}
+.activity_card h3 {margin-top:20px;font-size:16px}
+.app_info {overflow-wrap:anywhere}
+
+/* Patient navigation and records */
+.sidebar { overflow-y:auto; height:100dvh; }
+.sidebar a { text-decoration:none; }
+.sidebar .logo, .sidebar_footer a {color:inherit}
+.sidebar_footer a {display:flex;align-items:center;gap:10px;margin-right:auto}
+.sidebar .section_label,.sidebar_footer span {color:#94a3b8}
+.sidebar a:focus-visible {outline:2px solid var(--accent)}
+.sidebar_overlay {display:none}
+@media (max-width:768px){
+ .sidebar:not(.mobile_open){visibility:hidden}
+ .sidebar_overlay.active{display:block;border:0}
+ .dashboard_page .activity_card{padding:18px 14px}
+ .dashboard_page .appointment_card{padding:12px}
+}
+.record_filters,.month_title {display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.record_filters label {display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--text-secondary)}
+.record_filters input,.record_filters select {font:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:10px;min-height:42px;padding:8px 12px}
+.visit_date {display:block;color:var(--text-secondary);font-size:13px;margin-bottom:5px}
+.visit_group h2,.record_history h2 {font-size:16px;margin:24px 0 14px}
+.record_history .appointment_card {background:var(--card);border:1px solid var(--border)}
+.record_history .health_card{margin-bottom:12px}
+.month_title {justify-content:space-between;align-items:center;margin:18px 0}
+.month_grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.month_grid span {font-size:12px;color:var(--text-secondary);padding-bottom:6px}
+.month_grid button {border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font:inherit;font-size:14px;min-height:56px;display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column}
+.month_grid small {background:#cffafe;color:#155e75;border-radius:14px;min-width:18px;font-weight:600}
+.month_grid button:hover,.month_grid button[aria-current=date]{border-color:var(--accent);background:#ecfeff}
+.month_grid button[aria-pressed=true]{background:var(--primary);color:white}
+.metric_grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:14px}
+.metric_grid span {text-transform:capitalize;font-size:14px;color:var(--text-secondary)}
+.metric_grid strong {display:block;font-size:28px;margin-top:6px}
+.doctor_total {display:flex;align-items:center;gap:14px;margin-top:20px;overflow-wrap:anywhere}
+.doctor_total progress {accent-color:var(--accent);width:35%;margin-left:auto}

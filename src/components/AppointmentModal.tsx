@@ -1,133 +1,122 @@
 "use client";
-
-import { useState } from "react";
-
-interface AppointmentModalProps {
-  onClose: () => void;
-  onCreated: () => void;
-}
-
+import { useState, useEffect } from "react";
+import Dialog from "./Dialog";
+type Doctor = { id: string; name: string | null; specialty: string | null };
 export default function AppointmentModal({
-  onClose,
+  date,
   onCreated,
-}: AppointmentModalProps) {
-  const [form, setForm] = useState({
-    appointmentName: "",
-    doctorName: "",
-    appointmentDate: "",
-    appointmentStartTime: "",
-    appointmentEndTime: "",
-  });
-  const [loading, setLoading] = useState(false);
+  onClose,
+}: {
+  date: string;
+  onCreated: (date: string) => void;
+  onClose: () => void;
+}) {
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [error, setError] = useState("");
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch("/api/doctors", {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const rows = await response.json();
+        setDoctors(rows);
+        if (!rows.length) setError("No doctors available.");
+      } catch {
+        if (!controller.signal.aborted)
+          setError("Could not load doctors. Reopen the form to retry.");
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, []);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError("");
-    setLoading(true);
-
+    const form = Object.fromEntries(new FormData(e.currentTarget));
+    if (form.appointmentEndTime <= form.appointmentStartTime)
+      return setError("End time must be after start time.");
+    setSaving(true);
     try {
-      const res = await fetch("/api/appointments", {
+      const response = await fetch("/api/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-
-      if (!res.ok) {
-        const data = await res.json();
-        setError(data.error || "Failed to create appointment");
-        return;
-      }
-
-      onCreated();
+      if (!response.ok) return setError((await response.json()).error);
+      onCreated(String(form.appointmentDate));
     } catch {
-      setError("Failed to create appointment");
+      setError(
+        "Could not confirm booking. Check your calendar before retrying.",
+      );
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
-  };
-
+  }
   return (
-    <div className="modal_overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Schedule Appointment</h2>
-
-        {error && <div className="auth_error">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          <div className="form_group">
-            <label>Appointment Title</label>
-            <input
-              name="appointmentName"
-              placeholder="e.g. Dentist Checkup"
-              value={form.appointmentName}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          <div className="form_group">
-            <label>Doctor Name</label>
-            <input
-              name="doctorName"
-              placeholder="e.g. Dr. Smith"
-              value={form.doctorName}
-              onChange={handleChange}
-            />
-          </div>
-
-          <div className="form_group">
-            <label>Date</label>
-            <input
-              name="appointmentDate"
-              type="date"
-              value={form.appointmentDate}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          <div className="form_group">
-            <label>Start Time</label>
-            <input
-              name="appointmentStartTime"
-              type="time"
-              value={form.appointmentStartTime}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          <div className="form_group">
-            <label>End Time</label>
-            <input
-              name="appointmentEndTime"
-              type="time"
-              value={form.appointmentEndTime}
-              onChange={handleChange}
-              required
-            />
-          </div>
-
-          <div className="modal_buttons">
-            <button
-              type="button"
-              className="cancel_btn"
-              onClick={onClose}
-              disabled={loading}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="save_btn" disabled={loading}>
-              {loading ? "Saving..." : "Save"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Dialog
+      title="Schedule appointment"
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+    >
+      {error && (
+        <div role="alert" className="auth_error">
+          {error}
+        </div>
+      )}
+      <form onSubmit={submit}>
+        <label className="form_group">
+          Appointment title
+          <input name="appointmentName" required maxLength={150} />
+        </label>
+        <label className="form_group">
+          Doctor
+          <select name="doctorId" required defaultValue="">
+            <option disabled value="">
+              Choose a doctor
+            </option>
+            {doctors.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+                {d.specialty && " · " + d.specialty}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form_group">
+          Date
+          <input
+            name="appointmentDate"
+            type="date"
+            defaultValue={date}
+            required
+          />
+        </label>
+        <label className="form_group">
+          Start time
+          <input name="appointmentStartTime" type="time" required />
+        </label>
+        <label className="form_group">
+          End time
+          <input name="appointmentEndTime" type="time" required />
+        </label>
+        <div className="modal_buttons">
+          <button
+            type="button"
+            disabled={saving}
+            className="cancel_btn"
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button disabled={saving || !doctors.length} className="save_btn">
+            {saving ? "Saving…" : "Book appointment"}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

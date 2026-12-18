@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import Dialog from "@/components/Dialog";
+import {allPages,matches} from "@/lib/records";
+import {Search} from "@/components/Providers";
+import {useContext, useState, useEffect, useCallback } from "react";
 import {
   FaUsers, FaUserShield, FaUser, FaUserMd, FaTrash, FaPlus,
   FaEdit, FaCalendarCheck, FaHeartbeat, FaChevronDown, FaChevronRight,
@@ -28,7 +31,9 @@ interface ManagedUser {
 }
 
 export default function AdminPage() {
-  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [records, setUsers] = useState<ManagedUser[]>([]);
+  const query=useContext(Search).query.trim().toLowerCase();
+  const users=records.filter(item=>matches(query,item.name,item.email,item.role,item.specialty));
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
@@ -36,13 +41,10 @@ export default function AdminPage() {
 
   const fetchUsers = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/users?limit=100");
-      if (res.ok) {
-        const result = await res.json();
-        setUsers(result.data || result);
-      }
+      setUsers(await allPages<ManagedUser>("/api/admin/users"));
+      setError("");
     } catch {
-      setError("Failed to load users");
+      setError("Could not load records. Please refresh.");
     } finally {
       setLoading(false);
     }
@@ -165,7 +167,7 @@ export default function AdminPage() {
                   <button className="action_btn" title="Delete" onClick={(e) => { e.stopPropagation(); handleDelete(u); }}>
                     <FaTrash style={{ color: "var(--danger)" }} />
                   </button>
-                  {expanded ? <FaChevronDown style={{ fontSize: 12, color: "var(--text-secondary)" }} /> : <FaChevronRight style={{ fontSize: 12, color: "var(--text-secondary)" }} />}
+                  <button aria-expanded={expanded} aria-label="Show appointments">{expanded ? <FaChevronDown style={{ fontSize: 12, color: "var(--text-secondary)" }} /> : <FaChevronRight style={{ fontSize: 12, color: "var(--text-secondary)" }} />}</button>
                 </div>
               </div>
 
@@ -187,7 +189,7 @@ export default function AdminPage() {
                           <div style={{ flex: 1 }}>
                             <div style={{ fontWeight: 600, fontSize: 13 }}>{apt.appointmentName}</div>
                             <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                              Dr. {apt.doctorName} • {new Date(apt.appointmentDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} • {apt.appointmentStartTime}–{apt.appointmentEndTime}
+                              {apt.doctorName} • {new Date(apt.appointmentDate).toLocaleDateString("en-GB", {timeZone:"UTC", day: "2-digit", month: "short" })} • {apt.appointmentStartTime}–{apt.appointmentEndTime}
                             </div>
                           </div>
                           <span className={`status_badge ${apt.status}`} style={{ fontSize: 10, padding: "3px 10px" }}>
@@ -261,26 +263,24 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
   };
 
   return (
-    <div className="modal_overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Create New User</h2>
+    <Dialog title="Create new user" onClose={onClose}>
         {error && <div className="auth_error">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="form_group">
-            <label>Name</label>
-            <input placeholder="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <label htmlFor="create-Name">Name</label>
+            <input id="create-Name" placeholder="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           </div>
           <div className="form_group">
-            <label>Email</label>
-            <input type="email" placeholder="user@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+            <label htmlFor="create-Email">Email</label>
+            <input id="create-Email" type="email" placeholder="user@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
           </div>
           <div className="form_group">
-            <label>Password</label>
-            <input type="password" placeholder="••••••••" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={6} />
+            <label htmlFor="create-Password">Password (12+ characters)</label>
+            <input id="create-Password" type="password" placeholder="••••••••" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={12} />
           </div>
           <div className="form_group">
-            <label>Role</label>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}
+            <label htmlFor="create-Role">Role</label>
+            <select id="create-Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}
               style={{ width: "100%", padding: "11px 16px", border: "1.5px solid var(--border)", borderRadius: 10, fontSize: 14, fontFamily: "inherit", background: "#f8fafc", outline: "none" }}>
               <option value="user">User</option>
               <option value="admin">Admin</option>
@@ -289,8 +289,8 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
           {form.role === "doctor" && (
             <div className="form_group">
-              <label>Specialty</label>
-              <input placeholder="e.g. Cardiology" value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })} />
+              <label htmlFor="create-Specialty">Specialty</label>
+              <input id="create-Specialty" placeholder="e.g. Cardiology" value={form.specialty} onChange={(e) => setForm({ ...form, specialty: e.target.value })} />
             </div>
           )}
           <div className="modal_buttons">
@@ -298,7 +298,6 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
             <button type="submit" className="save_btn" disabled={loading}>{loading ? "Creating..." : "Create User"}</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

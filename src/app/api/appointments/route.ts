@@ -1,3 +1,5 @@
+import { audited } from "@/lib/security";
+import { bookingData, bookingFailure } from "@/lib/booking";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -11,14 +13,20 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "20", 10)));
+    const page = Math.max(
+      1,
+      parseInt(searchParams.get("page") || "1", 10) || 1,
+    );
+    const limit = Math.min(
+      50,
+      Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20),
+    );
     const skip = (page - 1) * limit;
 
     const [appointments, total] = await Promise.all([
       prisma.appointment.findMany({
         where: { userId: session.user.id },
-        orderBy: { appointmentDate: "asc" },
+        orderBy: [{ appointmentDate: "asc" }, { id: "asc" }],
         skip,
         take: limit,
       }),
@@ -36,7 +44,10 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Failed to fetch appointments:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }
 
@@ -50,27 +61,17 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = appointmentSchema.parse(body);
 
-    const appointment = await prisma.appointment.create({
-      data: {
-        userId: session.user.id,
-        appointmentName: validated.appointmentName,
-        doctorName: validated.doctorName || "",
-        appointmentDate: new Date(validated.appointmentDate),
-        appointmentStartTime: validated.appointmentStartTime,
-        appointmentEndTime: validated.appointmentEndTime,
-        notes: validated.notes,
-      },
-    });
-
+    const userId = session.user.id;
+    const appointment = await audited(
+      userId,
+      "appointment.scheduled",
+      async (tx) =>
+        tx.appointment.create({
+          data: { userId, ...(await bookingData(tx, userId, validated)) },
+        }),
+    );
     return NextResponse.json(appointment, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.name === "ZodError") {
-      return NextResponse.json(
-        { error: "Validation failed", details: JSON.parse(error.message) },
-        { status: 400 }
-      );
-    }
-    console.error("Failed to create appointment:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return bookingFailure(error);
   }
 }

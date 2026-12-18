@@ -1,11 +1,24 @@
 "use client";
 
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useCallback } from "react";
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
-import { FaUser, FaEnvelope, FaLock, FaShieldAlt, FaCalendarCheck, FaHeartbeat } from "react-icons/fa";
+import Link from "next/link";
+import {
+  FiCalendar,
+  FiActivity,
+  FiUser,
+  FiShield,
+  FiLock,
+  FiMail,
+  FiEye,
+  FiEyeOff,
+  FiArrowUpRight,
+  FiCheck,
+} from "react-icons/fi";
+import styles from "./profile.module.css";
 
 interface Profile {
   id: string;
@@ -28,7 +41,9 @@ export default function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"profile" | "password" | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
   const [msg, setMsg] = useState({ type: "", text: "" });
 
   useEffect(() => {
@@ -36,6 +51,8 @@ export default function ProfilePage() {
   }, [status, router]);
 
   const fetchProfile = useCallback(async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch("/api/profile");
       if (res.ok) {
@@ -43,13 +60,17 @@ export default function ProfilePage() {
         setProfile(data);
         setName(data.name || "");
         setEmail(data.email);
-      }
+      } else setLoadError(true);
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchProfile(); }, [fetchProfile]);
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
 
   const toggleMenu = () => {
     if (window.innerWidth > 1024) setIsCollapsed(!isCollapsed);
@@ -58,18 +79,20 @@ export default function ProfilePage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
+    setSaving("profile");
     setMsg({ type: "", text: "" });
 
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim() }),
       });
       if (res.ok) {
         const updated = await res.json();
         setProfile(updated);
+        setName(updated.name || "");
+        setEmail(updated.email);
         setMsg({ type: "success", text: "Profile updated successfully!" });
       } else {
         const data = await res.json();
@@ -78,153 +101,225 @@ export default function ProfilePage() {
     } catch {
       setMsg({ type: "error", text: "Something went wrong" });
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setMsg({ type: "", text: "" });
-
+    setSaving("password");
+    setPasswordError("");
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      if (res.ok) {
-        setCurrentPassword("");
-        setNewPassword("");
-        setMsg({ type: "success", text: "Password changed successfully!" });
-      } else {
+      if (!res.ok) {
         const data = await res.json();
-        setMsg({ type: "error", text: data.error || "Failed to change password" });
+        setPasswordError(
+          data.details?.[0]?.message ||
+            data.error ||
+            "Could not change password.",
+        );
+        return;
       }
+      setCurrentPassword("");
+      setNewPassword("");
+      await signOut({ redirectTo: "/login" });
     } catch {
-      setMsg({ type: "error", text: "Something went wrong" });
+      setPasswordError(
+        "Could not confirm the password change. Please try signing in again.",
+      );
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   };
 
-  if (status === "loading" || loading) {
-    return <div className="loading_page"><div className="spinner" /></div>;
-  }
+  if (status === "loading" || loading)
+    return (
+      <div className="loading_page" role="status">
+        <div className="spinner" />
+        Loading profile…
+      </div>
+    );
+  if (!session) return null;
+  if (loadError || !profile)
+    return (
+      <div className="loading_page" role="alert">
+        Could not load your profile.{" "}
+        <button className="cancel_btn" onClick={fetchProfile}>
+          Retry
+        </button>
+      </div>
+    );
 
-  if (!session || !profile) return null;
-
-  const role = (session.user as { role?: string })?.role;
-  const isAdmin = role === "admin";
+  const initials = (profile.name?.trim() || profile.email)
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+  const changed =
+    name.trim() !== (profile.name ?? "") || email.trim() !== profile.email;
+  const memberSince = new Date(profile.createdAt).toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <div className="app_layout">
-      <Sidebar isOpen={isMenuOpen} isCollapsed={isCollapsed} />
-      <div className={`main_area ${isCollapsed ? "sidebar_collapsed" : ""}`}>
-        <Header isMenuOpen={isMenuOpen} isCollapsed={isCollapsed} toggleMenu={toggleMenu} />
+      <Sidebar
+        onClose={() => setIsMenuOpen(false)}
+        isOpen={isMenuOpen}
+        isCollapsed={isCollapsed}
+      />
+      <div
+        className={isCollapsed ? "main_area sidebar_collapsed" : "main_area"}
+      >
+        <Header
+          isMenuOpen={isMenuOpen}
+          isCollapsed={isCollapsed}
+          toggleMenu={toggleMenu}
+        />
         <main className="main_content">
-          <div style={{ maxWidth: 720, margin: "0 auto" }}>
-            <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 28 }}>My Profile</h1>
-
-            {/* Profile Card */}
-            <div style={{
-              background: "var(--card)", borderRadius: 16, padding: 32,
-              border: "1px solid var(--border)", marginBottom: 24,
-              display: "flex", alignItems: "center", gap: 24,
-            }}>
-              <div style={{
-                width: 80, height: 80, borderRadius: "50%",
-                background: "linear-gradient(135deg, var(--accent), var(--accent-dark))",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 32, color: "#fff", fontWeight: 700, flexShrink: 0,
-              }}>
-                {profile.name?.[0]?.toUpperCase() || profile.email[0].toUpperCase()}
-              </div>
-              <div>
-                <div style={{ fontSize: 20, fontWeight: 700 }}>{profile.name || "Unnamed User"}</div>
-                <div style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 2 }}>{profile.email}</div>
-                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                  <span style={{
-                    display: "inline-flex", alignItems: "center", gap: 4,
-                    padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 600,
-                    background: role === "admin" ? "#ede9fe" : role === "doctor" ? "#dcfce7" : "#dbeafe",
-                    color: role === "admin" ? "#7c3aed" : role === "doctor" ? "#16a34a" : "#2563eb",
-                  }}>
-                    <FaShieldAlt /> {role}
-                  </span>
-                  {profile.specialty && (
-                    <span style={{ padding: "3px 10px", borderRadius: 20, fontSize: 12, fontWeight: 500, background: "#f0fdf4", color: "#15803d" }}>
-                      {profile.specialty}
+          <div className={styles.page}>
+            <section className={styles.summary} aria-label="Account overview">
+              <div className={styles.cover} />
+              <div className={styles.overview}>
+                <div className={styles.avatar} aria-hidden="true">
+                  {initials}
+                </div>
+                <div className={styles.identity}>
+                  <div className={styles.name}>
+                    <h2>{profile.name || profile.email}</h2>
+                    <span>
+                      {profile.role === "user" ? "Patient" : profile.role}
                     </span>
-                  )}
+                  </div>
+                  {profile.specialty && <p>{profile.specialty}</p>}
+                  <p>Member since {memberSince}</p>
+                </div>
+                <div className={styles.metrics}>
+                  <Link href="/dashboard/appointments">
+                    <FiCalendar />
+                    <strong>{profile._count.appointments}</strong>
+                    <span>Appointments</span>
+                    <FiArrowUpRight />
+                  </Link>
+                  <Link href="/dashboard/history">
+                    <FiActivity />
+                    <strong>{profile._count.healthChecks}</strong>
+                    <span>Health checks</span>
+                    <FiArrowUpRight />
+                  </Link>
                 </div>
               </div>
-            </div>
-
-            {/* Stats */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginBottom: 24 }}>
-              <MiniStat icon={<FaCalendarCheck />} label="Appointments" value={profile._count.appointments} color="#06b6d4" />
-              <MiniStat icon={<FaHeartbeat />} label="Health Checks" value={profile._count.healthChecks} color="#ef4444" />
-              <MiniStat icon={<FaUser />} label="Member since" value={new Date(profile.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })} color="#8b5cf6" />
-            </div>
-
-            {/* Edit Profile Form */}
-            <div style={{
-              background: "var(--card)", borderRadius: 16, padding: 28,
-              border: "1px solid var(--border)", marginBottom: 24,
-            }}>
-              <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20, display: "flex", alignItems: "center", gap: 8 }}>
-                <FaUser style={{ color: "var(--accent)" }} /> Edit Profile
+            </section>
+            <form className={styles.panel} onSubmit={handleSaveProfile}>
+              <h2>
+                <FiUser />
+                Personal details
               </h2>
-
+              <label htmlFor="profile-name">Full name</label>
+              <div className={styles.field}>
+                <FiUser />
+                <input
+                  id="profile-name"
+                  required
+                  autoComplete="name"
+                  value={name}
+                  disabled={saving === "profile"}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setMsg({ type: "", text: "" });
+                  }}
+                />
+              </div>
+              <label htmlFor="profile-email">Email address</label>
+              <div className={styles.field}>
+                <FiMail />
+                <input
+                  id="profile-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  disabled={saving === "profile"}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setMsg({ type: "", text: "" });
+                  }}
+                />
+              </div>
+              <p className={styles.hint}>Use this email address to sign in.</p>
               {msg.text && (
-                <div style={{
-                  padding: "10px 14px", borderRadius: 10, marginBottom: 16, fontSize: 13,
-                  background: msg.type === "success" ? "#dcfce7" : "#fef2f2",
-                  color: msg.type === "success" ? "#16a34a" : "var(--danger)",
-                  border: `1px solid ${msg.type === "success" ? "#bbf7d0" : "#fecaca"}`,
-                }}>
+                <p
+                  role="status"
+                  className={
+                    msg.type === "success" ? styles.success : styles.error
+                  }
+                >
                   {msg.text}
-                </div>
+                </p>
               )}
-
-              <form onSubmit={handleSaveProfile}>
-                <div className="form_group">
-                  <label><FaUser style={{ marginRight: 6, opacity: 0.5 }} /> Full Name</label>
-                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-                </div>
-                <div className="form_group">
-                  <label><FaEnvelope style={{ marginRight: 6, opacity: 0.5 }} /> Email</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                </div>
-                <button type="submit" className="save_btn" disabled={saving} style={{ marginTop: 8, padding: "11px 28px" }}>
-                  {saving ? "Saving..." : "Save Changes"}
+              <div className={styles.actions}>
+                {changed && (
+                  <button
+                    type="button"
+                    disabled={!!saving}
+                    onClick={() => {
+                      setName(profile.name || "");
+                      setEmail(profile.email);
+                      setMsg({ type: "", text: "" });
+                    }}
+                  >
+                    Discard
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={!!saving || !changed || !name.trim()}
+                >
+                  <FiCheck />
+                  {saving === "profile" ? "Saving…" : "Save changes"}
                 </button>
-              </form>
-            </div>
-
-            {/* Change Password */}
-            <div style={{
-              background: "var(--card)", borderRadius: 16, padding: 28,
-              border: "1px solid var(--border)",
-            }}>
-              <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20, display: "flex", alignItems: "center", gap: 8 }}>
-                <FaLock style={{ color: "var(--accent)" }} /> Change Password
+              </div>
+            </form>
+            <form className={styles.panel} onSubmit={handleChangePassword}>
+              <h2>
+                <FiShield />
+                Password &amp; security
               </h2>
-              <form onSubmit={handleChangePassword}>
-                <div className="form_group">
-                  <label>Current Password</label>
-                  <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="••••••••" required />
-                </div>
-                <div className="form_group">
-                  <label>New Password</label>
-                  <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" minLength={6} required />
-                </div>
-                <button type="submit" className="save_btn" disabled={saving} style={{ marginTop: 8, padding: "11px 28px" }}>
-                  {saving ? "Updating..." : "Change Password"}
+              <PasswordField
+                label="Current password"
+                value={currentPassword}
+                onChange={setCurrentPassword}
+                disabled={!!saving}
+              />
+              <PasswordField
+                label="New password"
+                value={newPassword}
+                onChange={setNewPassword}
+                disabled={!!saving}
+                isNew
+              />
+              <p id="password-hint" className={styles.hint}>
+                Use at least 12 characters. Changing your password signs you out
+                on all devices.
+              </p>
+              {passwordError && (
+                <p className={styles.error} role="alert">
+                  {passwordError}
+                </p>
+              )}
+              <div className={styles.actions}>
+                <button type="submit" disabled={!!saving}>
+                  <FiLock />
+                  {saving === "password" ? "Updating…" : "Change password"}
                 </button>
-              </form>
-            </div>
+              </div>
+            </form>
           </div>
         </main>
       </div>
@@ -232,22 +327,45 @@ export default function ProfilePage() {
   );
 }
 
-function MiniStat({ icon, label, value, color }: { icon: React.ReactNode; label: string; value: string | number; color: string }) {
+function PasswordField({
+  label,
+  value,
+  onChange,
+  disabled,
+  isNew = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  isNew?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  const id = isNew ? "new-password" : "current-password";
   return (
-    <div style={{
-      background: "var(--card)", borderRadius: 14, padding: "18px 20px",
-      border: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 14,
-    }}>
-      <div style={{
-        width: 42, height: 42, borderRadius: 10, background: `${color}12`, color,
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, flexShrink: 0,
-      }}>
-        {icon}
+    <>
+      <label htmlFor={id}>{label}</label>
+      <div className={styles.field}>
+        <FiLock />
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          autoComplete={id}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          required
+          minLength={isNew ? 12 : undefined}
+          aria-describedby={isNew ? "password-hint" : undefined}
+        />
+        <button
+          type="button"
+          aria-label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <FiEyeOff /> : <FiEye />}
+        </button>
       </div>
-      <div>
-        <div style={{ fontSize: 18, fontWeight: 700 }}>{value}</div>
-        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{label}</div>
-      </div>
-    </div>
+    </>
   );
 }

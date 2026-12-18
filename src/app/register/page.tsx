@@ -86,7 +86,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="form_group">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">Password (12+ characters)</label>
             <input
               id="password"
               type="password"
@@ -94,7 +94,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={6}
+              minLength={12}
             />
           </div>
 

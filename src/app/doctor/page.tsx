@@ -1,8 +1,10 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useState, useEffect, useCallback } from "react";
-import { FaUserInjured, FaCalendarCheck, FaCheckCircle, FaClock, FaTimesCircle } from "react-icons/fa";
+import {allPages,matches} from "@/lib/records";
+import {Search} from "@/components/Providers";
+import {useContext, useState, useEffect, useCallback } from "react";
+import { FaUserInjured, FaCheckCircle, FaClock, FaTimesCircle } from "react-icons/fa";
 
 interface Appointment {
   id: string;
@@ -19,17 +21,19 @@ interface Appointment {
 
 export default function DoctorDashboard() {
   const { data: session } = useSession();
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [records, setAppointments] = useState<Appointment[]>([]);
+  const query=useContext(Search).query.trim().toLowerCase();
+  const appointments=records.filter(item=>matches(query,item.user.name,item.user.email,item.appointmentName,item.appointmentDate));
   const [loading, setLoading] = useState(true);
+  const [error,setError]=useState("");
   const [filter, setFilter] = useState("all");
 
   const fetchAppointments = useCallback(async () => {
     try {
-      const res = await fetch("/api/doctor/appointments?limit=100");
-      if (res.ok) {
-        const result = await res.json();
-        setAppointments(result.data || result);
-      }
+      setAppointments(await allPages<Appointment>("/api/doctor/appointments"));
+      setError("");
+    } catch {
+      setError("Could not load records. Please refresh.");
     } finally {
       setLoading(false);
     }
@@ -44,9 +48,9 @@ export default function DoctorDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (res.ok) fetchAppointments();
-    } catch (err) {
-      console.error(err);
+      if (res.ok) await fetchAppointments(); else setError((await res.json()).error);
+    } catch {
+      setError("Could not confirm the status change.");
     }
   };
 
@@ -74,7 +78,7 @@ export default function DoctorDashboard() {
         </p>
       </div>
 
-      {/* Stats */}
+      {error&&<p role="alert">{error}</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginBottom: 28 }}>
         <StatCard icon={<FaClock />} label="Scheduled" value={scheduled} color="#2563eb" bg="#dbeafe" />
         <StatCard icon={<FaCheckCircle />} label="Completed" value={completed} color="#16a34a" bg="#dcfce7" />
@@ -82,11 +86,11 @@ export default function DoctorDashboard() {
       </div>
 
       {/* Filter */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+      <div style={{ display: "flex", flexWrap:"wrap",gap: 8, marginBottom: 20 }}>
         {["all", "scheduled", "completed", "cancelled"].map((f) => (
           <button
             key={f}
-            onClick={() => setFilter(f)}
+            aria-pressed={filter===f} onClick={() => setFilter(f)}
             style={{
               padding: "7px 18px", borderRadius: 20, border: "1.5px solid",
               borderColor: filter === f ? "var(--accent)" : "var(--border)",
@@ -102,7 +106,7 @@ export default function DoctorDashboard() {
         ))}
       </div>
 
-      {/* Appointments List */}
+      <p aria-live="polite">{filtered.length} matching appointments</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {filtered.length === 0 ? (
           <div className="empty_msg" style={{ padding: 40 }}>No appointments found.</div>
@@ -111,7 +115,7 @@ export default function DoctorDashboard() {
             <div key={apt.id} style={{
               background: "var(--card)", borderRadius: 14, padding: "18px 22px",
               border: "1px solid var(--border)", display: "flex", alignItems: "center",
-              gap: 16, transition: "all 0.15s",
+              flexWrap:"wrap",gap: 16, transition: "all 0.15s",
             }}
               onMouseEnter={(e) => { e.currentTarget.style.boxShadow = "var(--shadow)"; e.currentTarget.style.transform = "translateY(-1px)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.boxShadow = "none"; e.currentTarget.style.transform = "none"; }}
@@ -131,7 +135,7 @@ export default function DoctorDashboard() {
                   Patient: <strong>{apt.user.name || apt.user.email}</strong>
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                  {new Date(apt.appointmentDate).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })} • {apt.appointmentStartTime} – {apt.appointmentEndTime}
+                  {new Date(apt.appointmentDate).toLocaleDateString("en-GB", {timeZone:"UTC", weekday: "short", day: "2-digit", month: "short", year: "numeric" })} • {apt.appointmentStartTime} – {apt.appointmentEndTime}
                 </div>
               </div>
               <span className={`status_badge ${apt.status}`} style={{ fontSize: 11, padding: "4px 12px" }}>

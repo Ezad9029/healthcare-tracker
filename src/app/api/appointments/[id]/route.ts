@@ -1,74 +1,68 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { appointmentUpdateSchema } from "@/lib/validation";
+import { audited } from "@/lib/security";
+import { appointmentUpdateSchema, appointmentSchema } from "@/lib/validation";
+import { BookingError, bookingData, bookingFailure } from "@/lib/booking";
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+type Context = { params: Promise<{ id: string }> };
+async function change(request: Request, context: Context, remove: boolean) {
+  const session = await auth();
+  if (!session?.user.id)
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = session.user.id;
+  const { id } = await context.params;
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id } = await params;
-    const body = await request.json();
-    const validated = appointmentUpdateSchema.parse(body);
-
-    const existing = await prisma.appointment.findUnique({ where: { id } });
-    if (!existing || existing.userId !== session.user.id) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-
-    const appointment = await prisma.appointment.update({
-      where: { id },
-      data: {
-        ...(validated.status !== undefined && { status: validated.status }),
-        ...(validated.appointmentName !== undefined && { appointmentName: validated.appointmentName }),
-        ...(validated.doctorName !== undefined && { doctorName: validated.doctorName }),
-        ...(validated.appointmentDate !== undefined && { appointmentDate: new Date(validated.appointmentDate) }),
-        ...(validated.appointmentStartTime !== undefined && { appointmentStartTime: validated.appointmentStartTime }),
-        ...(validated.appointmentEndTime !== undefined && { appointmentEndTime: validated.appointmentEndTime }),
-        ...(validated.notes !== undefined && { notes: validated.notes }),
-      },
+    const patch = remove
+      ? null
+      : appointmentUpdateSchema.parse(await request.json());
+    const status = patch && "status" in patch ? patch.status : undefined;
+    const action = remove ? "delete" : (status ?? "edit");
+    const result = await audited(actor, "appointment." + action, async (tx) => {
+      const row = await tx.appointment.findUnique({ where: { id } });
+      const doctor = row?.doctorId === actor && session.user.role === "doctor";
+      if (!row || (row.userId !== actor && !doctor))
+        throw new BookingError("Appointment not found", 404);
+      const where = { id, updatedAt: row.updatedAt, status: row.status };
+      if (!patch) {
+        if (row.userId !== actor || row.status !== "cancelled")
+          throw new BookingError(
+            "Only the owner can delete a cancelled visit",
+            403,
+          );
+        return tx.appointment.delete({ where });
+      }
+      if (row.status !== "scheduled")
+        throw new BookingError("This appointment is already closed", 409);
+      if ("status" in patch) {
+        if (patch.status === "completed" && !doctor)
+          throw new BookingError(
+            "Only the assigned doctor can complete a visit",
+            403,
+          );
+        return tx.appointment.update({ where, data: patch });
+      }
+      if (row.userId !== actor)
+        throw new BookingError("Only the patient can edit details", 403);
+      const fields = appointmentSchema.parse({
+        appointmentName: row.appointmentName,
+        doctorId: row.doctorId,
+        appointmentDate: row.appointmentDate.toISOString().slice(0, 10),
+        appointmentStartTime: row.appointmentStartTime,
+        appointmentEndTime: row.appointmentEndTime,
+        ...patch,
+      });
+      return tx.appointment.update({
+        where,
+        data: await bookingData(tx, actor, fields),
+      });
     });
-
-    return NextResponse.json(appointment);
+    return Response.json(remove ? { success: true } : result);
   } catch (error) {
-    if (error instanceof Error && error.name === "ZodError") {
-      return NextResponse.json(
-        { error: "Validation failed", details: JSON.parse(error.message) },
-        { status: 400 }
-      );
-    }
-    console.error("Failed to update appointment:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return bookingFailure(error);
   }
 }
-
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id } = await params;
-
-    const existing = await prisma.appointment.findUnique({ where: { id } });
-    if (!existing || existing.userId !== session.user.id) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-
-    await prisma.appointment.delete({ where: { id } });
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Failed to delete appointment:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
+export function PATCH(request: Request, context: Context) {
+  return change(request, context, false);
+}
+export function DELETE(request: Request, context: Context) {
+  return change(request, context, true);
 }

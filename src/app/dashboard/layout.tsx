@@ -53,7 +53,7 @@ export default function DashboardLayout({
 
   return (
     <div className="app_layout">
-      <Sidebar isOpen={isMenuOpen} isCollapsed={isCollapsed} />
+      <Sidebar onClose={() => setIsMenuOpen(false)} isOpen={isMenuOpen} isCollapsed={isCollapsed} />
       <div className={`main_area ${isCollapsed ? "sidebar_collapsed" : ""}`}>
         <Header
           isMenuOpen={isMenuOpen}
